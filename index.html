@@ -5,17 +5,57 @@
 </head>
 <body>
 <h2>GET Request Demo</h2>
-<button onclick="sendGetInfoRequest()">Send Info Request</button>
-<button onclick="sendBaseloadRequest()">Send Baseload Request</button>
-<button onclick="sendPricePerHourRequest()">Send Price Per Hour Request</button>
-<button onclick="sendGetChargeRequest()">Send Get Charge Request</button>
-<button onclick="sendPostChargeRequest()">Send Post Charge Request</button>
-<button onclick="sendGetDischargeRequest()">Send Get Discharge Request</button>
-<button onclick="sendPostDischargeRequest()">Send Post Discharge Request</button>
 
+<button onclick="prviZadatak()">Car station charging power</button>
+<button onclick="drugiZadatak()">House load</button>
+<button onclick="treciZadatak()">Start charging the car in the cheapest possible hour</button>
+<button onclick="cetvrtiZadatak()">Charge the car until 80%</button>
+
+<pre id="current_time_hour"></pre>
+<pre id="current_time_minute"></pre>
+<pre id="current_battery_value_percent"></pre>
 <pre id="response"></pre>
 
 <script>
+    function fillCurrentValue() {
+        fetch("http://127.0.0.1:5000/info")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.json();
+            })
+            .then(data => {
+                const sim_time_hour = data["sim_time_hour"];
+                const sim_time_min = data["sim_time_min"];
+                fetch("http://127.0.0.1:5000/charge")
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error("Network response was not ok " + response.statusText);
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        const current_battery_value_percent = data;
+                        document.getElementById("current_time_hour").textContent = sim_time_hour;
+                        document.getElementById("current_time_minute").textContent = sim_time_min;
+                        document.getElementById("current_battery_value_percent").textContent = current_battery_value_percent;
+                        setTimeout(function () {
+                            fillCurrentValue();
+                        }, 1000);
+                    })
+                    .catch(error => {
+                        document.getElementById("response").textContent = "Error: " + error;
+                    });
+
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+    }
+
+    fillCurrentValue();
+
     function sendGetInfoRequest() {
         fetch("http://127.0.0.1:5000/info")
             .then(response => {
@@ -80,29 +120,13 @@
             });
     }
 
-    function sendGetDischargeRequest() {
-        fetch("http://127.0.0.1:5000/discharge")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.text();
-            })
-            .then(data => {
-                document.getElementById("response").textContent = data;
-            })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
-            });
-    }
-
-    function sendPostChargeRequest() {
+    function startOrStopChargingRequest(charging) {
         fetch("http://127.0.0.1:5000/charge", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({charging: "on"})
+            body: JSON.stringify({charging: charging})
         })
             .then(response => {
                 if (!response.ok) throw new Error("Network response was not ok");
@@ -114,7 +138,7 @@
             .catch(error => console.error("Error:", error));
     }
 
-    function sendPostDischargeRequest() {
+    function stopChargingRequest() {
         fetch("http://127.0.0.1:5000/discharge", {
             method: "POST",
             headers: {
@@ -130,6 +154,142 @@
                 console.log("POST response:", data);
             })
             .catch(error => console.error("Error:", error));
+    }
+
+
+    function prviZadatak() {
+        document.getElementById("response").textContent = "7.4";
+        // fetch("http://127.0.0.1:5000/info")
+        //     .then(response => {
+        //         if (!response.ok) {
+        //             throw new Error("Network response was not ok " + response.statusText);
+        //         }
+        //         return response.json();
+        //     })
+        //     .then(data => {
+        //         nominal_charging_power = data["power"];
+        //     })
+        //     .catch(error => {
+        //         document.getElementById("response").textContent = "Error: " + error;
+        //     });
+    }
+
+    function drugiZadatak() {
+        fetch("http://127.0.0.1:5000/baseload")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.json();
+            })
+            .then(data => {
+                const loads = data;
+                fetch("http://127.0.0.1:5000/info")
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error("Network response was not ok " + response.statusText);
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        document.getElementById("response").textContent = loads[data["sim_time_hour"]]
+
+                    })
+                    .catch(error => {
+                        document.getElementById("response").textContent = "Error: " + error;
+                    });
+
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+    }
+
+    function waitForHourAndTriggerCharging(hour) {
+        fetch("http://127.0.0.1:5000/info")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (hour !== data["sim_time_hour"]) {
+                    setTimeout(function () {
+                        waitForHourAndTriggerCharging(hour);
+                    }, 1000);
+                } else {
+                    startOrStopChargingRequest("on");
+                }
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+    }
+
+    function findOptimalHour(load, hours, max_load) {
+        for (let i in hours) {
+            if (load[hours[i]] <= max_load) {
+                return hours[i];
+            }
+        }
+
+        return -1;
+    }
+
+    function treciZadatak() {
+        fetch("http://127.0.0.1:5000/priceperhour")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.json();
+            })
+            .then(priceperhour => {
+                const hoursByPrice = priceperhour.map((_, index) => index);
+                hoursByPrice.sort((a, b) => priceperhour[a] - priceperhour[b]);
+                fetch("http://127.0.0.1:5000/baseload")
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error("Network response was not ok " + response.statusText);
+                        }
+                        return response.json();
+                    })
+                    .then(baseloads => {
+                        const max_load = 1.6;
+                        const optimal_hour = findOptimalHour(baseloads, hoursByPrice, max_load);
+                        if (optimal_hour >= 0) {
+                            document.getElementById("response").textContent = "Car will start charging in optimal hour: " + optimal_hour;
+                            waitForHourAndTriggerCharging(optimal_hour);
+                        }
+                    })
+                    .catch(error => {
+                        document.getElementById("response").textContent = "Error: " + error;
+                    });
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+
+    }
+
+    function cetvrtiZadatak() {
+        startOrStopChargingRequest("on");
+
+        async function checkUntilValue(targetValue) {
+            return new Promise((resolve) => {
+                const intervalId = setInterval(() => {
+                    const current_battery_value_percent = parseFloat(document.getElementById("current_battery_value_percent").textContent);
+                    if (current_battery_value_percent >= targetValue) {
+                        startOrStopChargingRequest("off");
+                        clearInterval(intervalId);
+                        resolve(); // stop the async function
+                    }
+                }, 1000); // check every 1 second
+            });
+        }
+
+        checkUntilValue(80.0);
     }
 </script>
 </body>
