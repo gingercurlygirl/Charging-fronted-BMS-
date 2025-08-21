@@ -1,22 +1,176 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Charging simulation</title>
 </head>
+<style>
+    body {
+        margin: 0;
+        height: 100vh;
+        background: linear-gradient(to bottom, #1e3c72, #2a5298);
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .container {
+        position: relative;
+        width: 300px;
+        height: 300px;
+    }
+
+    /* SVG ring */
+    .circle {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+        z-index: 2;
+    }
+
+    .circle circle {
+        fill: none;
+        stroke-width: 15;
+        stroke-linecap: round;
+    }
+
+    .circle-bg {
+        stroke: rgba(255, 255, 255, 0.1);
+    }
+
+    .circle-progress {
+        stroke: #00ff00;
+        stroke-dasharray: 880;
+        stroke-dashoffset: 880;
+        transition: stroke-dashoffset 0.5s ease;
+    }
+
+    /* Inner circle */
+    .inner-circle {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background-color: red; /* default */
+        z-index: 1;
+        transition: background-color 0.3s ease;
+    }
+
+    .inner-circle.active {
+        background-color: #00cc66;
+        animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+        0% {
+            transform: scale(1);
+            opacity: 1;
+        }
+        50% {
+            transform: scale(1.05);
+            opacity: 0.85;
+        }
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    .content {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        color: white;
+        z-index: 3;
+    }
+
+    .time {
+        font-size: 3rem;
+        letter-spacing: 2px;
+        font-weight: 300;
+        margin-bottom: 10px;
+    }
+
+    .percentage {
+        font-size: 4.5rem;
+        font-weight: 700;
+        color: #00ffcc;
+        text-shadow: 0 0 15px rgba(0, 255, 204, 0.5);
+    }
+</style>
 <body>
-<h2>GET Request Demo</h2>
 
 <button onclick="prviZadatak()">Car station charging power</button>
 <button onclick="drugiZadatak()">House load</button>
 <button onclick="treciZadatak()">Start charging the car in the cheapest possible hour</button>
 <button onclick="cetvrtiZadatak()">Charge the car until 80%</button>
+<button onclick="dischargeRequest()">Discharge</button>
 
-<pre id="current_time_hour"></pre>
-<pre id="current_time_minute"></pre>
-<pre id="current_battery_value_percent"></pre>
+<div class="container">
+    <div class="inner-circle" id="innerCircle"></div>
+
+    <svg class="circle" width="300" height="300">
+        <circle class="circle-bg" cx="150" cy="150" r="140"/>
+        <circle class="circle-progress" cx="150" cy="150" r="140"/>
+    </svg>
+
+    <div class="content">
+        <div class="time" id="clock">12:45</div>
+        <div class="percentage" id="percent">20%</div>
+    </div>
+</div>
+
 <pre id="response"></pre>
 
 <script>
+    let sim_time_hour;
+    let sim_time_min;
+    let current_battery_value_percent;
+    let isCharging = "off";
+    // ------------------------------------------------------------------------------------
+    // CSS
+    // ------------------------------------------------------------------------------------
+    const clockElement = document.getElementById("clock");
+    const percentElement = document.getElementById("percent");
+    const progressCircle = document.querySelector(".circle-progress");
+    const innerCircle = document.getElementById("innerCircle");
+
+    const RADIUS = 140;
+    const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+    progressCircle.style.strokeDasharray = CIRCUMFERENCE;
+
+    function updateProgress() {
+        clockElement.textContent = `${sim_time_hour.toString().padStart(2, '0')}:${sim_time_min.toString().padStart(2, '0')}`;
+        if (current_battery_value_percent > 100) return;
+
+        percentElement.textContent = `${current_battery_value_percent}%`;
+
+        const progressPercent = Math.max(0, Math.min(current_battery_value_percent, 100));
+        const offset = CIRCUMFERENCE * (1 - progressPercent / 100);
+        progressCircle.style.strokeDashoffset = offset;
+
+        updateInnerCircle();
+    }
+
+    function updateInnerCircle() {
+        if (isCharging === "on") {
+            innerCircle.classList.add("active");
+        } else {
+            innerCircle.classList.remove("active");
+        }
+    }
+
+    // ------------------------------------------------------------------------------------
+    // LOGIC
+    // ------------------------------------------------------------------------------------
     function fillCurrentValue() {
         fetch("http://127.0.0.1:5000/info")
             .then(response => {
@@ -26,8 +180,8 @@
                 return response.json();
             })
             .then(data => {
-                const sim_time_hour = data["sim_time_hour"];
-                const sim_time_min = data["sim_time_min"];
+                sim_time_hour = data["sim_time_hour"];
+                sim_time_min = data["sim_time_min"];
                 fetch("http://127.0.0.1:5000/charge")
                     .then(response => {
                         if (!response.ok) {
@@ -36,13 +190,13 @@
                         return response.json();
                     })
                     .then(data => {
-                        const current_battery_value_percent = data;
-                        document.getElementById("current_time_hour").textContent = sim_time_hour;
-                        document.getElementById("current_time_minute").textContent = sim_time_min;
-                        document.getElementById("current_battery_value_percent").textContent = current_battery_value_percent;
-                        setTimeout(function () {
-                            fillCurrentValue();
-                        }, 1000);
+                        if (data >= 100.0) {
+                            current_battery_value_percent = 100;
+                        } else {
+                            current_battery_value_percent = Math.round(data);
+                        }
+                        updateProgress();
+
                     })
                     .catch(error => {
                         document.getElementById("response").textContent = "Error: " + error;
@@ -55,6 +209,7 @@
     }
 
     fillCurrentValue();
+    setInterval(fillCurrentValue, 1000);
 
     function sendGetInfoRequest() {
         fetch("http://127.0.0.1:5000/info")
@@ -104,7 +259,7 @@
             });
     }
 
-    function sendGetChargeRequest() {
+    async function chargeLevelRequest() {
         fetch("http://127.0.0.1:5000/charge")
             .then(response => {
                 if (!response.ok) {
@@ -113,10 +268,7 @@
                 return response.text();
             })
             .then(data => {
-                document.getElementById("response").textContent = data;
-            })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
+                return data;
             });
     }
 
@@ -133,12 +285,13 @@
                 return response.json(); // or .text() depending on response type
             })
             .then(data => {
+                isCharging = charging;
                 console.log("POST response:", data);
             })
             .catch(error => console.error("Error:", error));
     }
 
-    function stopChargingRequest() {
+    function dischargeRequest() {
         fetch("http://127.0.0.1:5000/discharge", {
             method: "POST",
             headers: {
@@ -279,7 +432,6 @@
         async function checkUntilValue(targetValue) {
             return new Promise((resolve) => {
                 const intervalId = setInterval(() => {
-                    const current_battery_value_percent = parseFloat(document.getElementById("current_battery_value_percent").textContent);
                     if (current_battery_value_percent >= targetValue) {
                         startOrStopChargingRequest("off");
                         clearInterval(intervalId);
