@@ -1,0 +1,5 @@
+1#
+
+max.punjenje(kW) = min(11kW - potrosnja_kuce(kW), 7.4kW)
+
+`min(float a, float b) -> float a/b`

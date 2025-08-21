@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Charging simulation</title>
+</head>
+<body>
+<h2>GET Request Demo</h2>
+<button onclick="sendGetInfoRequest()">Send Info Request</button>
+<button onclick="sendBaseloadRequest()">Send Baseload Request</button>
+<button onclick="sendPricePerHourRequest()">Send Price Per Hour Request</button>
+<button onclick="sendGetChargeRequest()">Send Get Charge Request</button>
+<button onclick="sendPostChargeRequest()">Send Post Charge Request</button>
+<button onclick="sendGetDischargeRequest()">Send Get Discharge Request</button>
+<button onclick="sendPostDischargeRequest()">Send Post Discharge Request</button>
+
+<pre id="response"></pre>
+
+<script>
+    function sendGetInfoRequest() {
+        fetch("http://127.0.0.1:5000/info")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.text();
+            })
+            .then(data => {
+                document.getElementById("response").textContent = data;
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+    }
+
+    function sendBaseloadRequest() {
+        fetch("http://127.0.0.1:5000/baseload")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.text();
+            })
+            .then(data => {
+                document.getElementById("response").textContent = data;
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+    }
+
+    function sendPricePerHourRequest() {
+        fetch("http://127.0.0.1:5000/priceperhour")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.text();
+            })
+            .then(data => {
+                document.getElementById("response").textContent = data;
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+    }
+
+    function sendGetChargeRequest() {
+        fetch("http://127.0.0.1:5000/charge")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.text();
+            })
+            .then(data => {
+                document.getElementById("response").textContent = data;
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+    }
+
+    function sendGetDischargeRequest() {
+        fetch("http://127.0.0.1:5000/discharge")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok " + response.statusText);
+                }
+                return response.text();
+            })
+            .then(data => {
+                document.getElementById("response").textContent = data;
+            })
+            .catch(error => {
+                document.getElementById("response").textContent = "Error: " + error;
+            });
+    }
+
+    function sendPostChargeRequest() {
+        fetch("http://127.0.0.1:5000/charge", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({charging: "on"})
+        })
+            .then(response => {
+                if (!response.ok) throw new Error("Network response was not ok");
+                return response.json(); // or .text() depending on response type
+            })
+            .then(data => {
+                console.log("POST response:", data);
+            })
+            .catch(error => console.error("Error:", error));
+    }
+
+    function sendPostDischargeRequest() {
+        fetch("http://127.0.0.1:5000/discharge", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"  // tell server what you’re sending
+            },
+            body: JSON.stringify({discharging: "on"}) // your payload
+        })
+            .then(response => {
+                if (!response.ok) throw new Error("Network response was not ok");
+                return response.json(); // or .text() depending on response type
+            })
+            .then(data => {
+                console.log("POST response:", data);
+            })
+            .catch(error => console.error("Error:", error));
+    }
+</script>
+</body>
+</html>
