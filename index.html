@@ -172,11 +172,11 @@
 
 
     <div class="button-group">
-        <button class="custom-button" onclick="prviZadatak()">Car station charging power</button>
-        <button class="custom-button" onclick="drugiZadatak()">House load</button>
-        <button class="custom-button" onclick="treciZadatak()">Start charging the car in the cheapest possible hour
+        <button class="custom-button" onclick="chargingStationPower()">Car station charging power</button>
+        <button class="custom-button" onclick="householdBaseLoad()">House load</button>
+        <button class="custom-button" onclick="optimalHourCharging()">Start charging the car in the cheapest possible hour
         </button>
-        <button class="custom-button" onclick="cetvrtiZadatak()">Charge the car until 80%</button>
+        <button class="custom-button" onclick="chargeUntil80Percent()">Charge the car until 80%</button>
         <button class="custom-button" onclick="dischargeRequest()">Discharge</button>
     </div>
 
@@ -319,7 +319,7 @@
         })
             .then(response => {
                 if (!response.ok) throw new Error("Network response was not ok");
-                return response.json(); // or .text() depending on response type
+                return response.json();
             })
             .then(data => {
                 isCharging = charging;
@@ -332,14 +332,14 @@
         fetch("http://127.0.0.1:5000/discharge", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"  // tell server what you’re sending
+                "Content-Type": "application/json"
             },
-            body: JSON.stringify({discharging: "on"}) // your payload
+            body: JSON.stringify({discharging: "on"})
         })
             .then(response => {
                 if (!response.ok) throw new Error("Network response was not ok");
                 isCharging = "off";
-                return response.json(); // or .text() depending on response type
+                return response.json();
             })
             .then(data => {
                 console.log("POST response:", data);
@@ -348,7 +348,7 @@
     }
 
 
-    function prviZadatak() {
+    function chargingStationPower() {
         getInfoRequest()
             .then(infoData => {
                 if (!infoData) return;
@@ -358,7 +358,7 @@
             });
     }
 
-    function drugiZadatak() {
+    function householdBaseLoad() {
         getBaseLoadRequest()
             .then(baseLoadData => {
                 if (!baseLoadData) return;
@@ -394,7 +394,7 @@
         return -1;
     }
 
-    function treciZadatak() {
+    function optimalHourCharging() {
         getPricePerHourRequest()
             .then(pricePerHourData => {
                 if (!pricePerHourData) return;
@@ -414,7 +414,7 @@
             })
     }
 
-    function cetvrtiZadatak() {
+    function chargeUntil80Percent() {
         startOrStopChargingRequest("on");
 
         async function checkUntilValue(targetValue) {
@@ -423,9 +423,9 @@
                     if (current_battery_value_percent >= targetValue) {
                         startOrStopChargingRequest("off");
                         clearInterval(intervalId);
-                        resolve(); // stop the async function
+                        resolve();
                     }
-                }, 1000); // check every 1 second
+                }, 1000);
             });
         }
 
