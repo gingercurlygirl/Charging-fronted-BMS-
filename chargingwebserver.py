@@ -88,7 +88,9 @@ def home():
 def station_info():
     global base_current_load
     if request.method == 'GET':
-        charging_station_info={ "sim_time_hour":sim_hour,\
+        charging_station_info={
+                                "Power":"7.4", \
+                                "sim_time_hour":sim_hour,\
                                 "sim_time_min":sim_min, \
                                 "base_current_load":base_current_load, \
                                 "battery_capacity_kWh":ev_batt_capacity_kWh, \

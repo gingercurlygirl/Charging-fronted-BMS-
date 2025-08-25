@@ -104,30 +104,89 @@
         color: #00ffcc;
         text-shadow: 0 0 15px rgba(0, 255, 204, 0.5);
     }
+
+    .button-group {
+        margin-top: 30px;
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .custom-button {
+        padding: 10px 20px;
+        border: 2px solid #3399ff;
+        border-radius: 25px;
+        background-color: transparent;
+        color: #3399ff;
+        font-size: 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .custom-button:hover {
+        background-color: #3399ff;
+        color: white;
+    }
+
+    .wrapper {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh; /* fill full height of screen */
+        gap: 20px; /* space between container and buttons */
+    }
+
+    #response {
+        background-color: #e6f4ff; /* light blue background */
+        color: #084298; /* dark blue text */
+        border: 1px solid #b6e0fe; /* soft border */
+        border-left: 5px solid #3399ff; /* colored side strip */
+        padding: 15px 20px;
+        border-radius: 8px;
+        font-size: 1rem;
+        max-width: 400px;
+        margin: 20px auto;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        transition: all 0.3s ease;
+    }
+
 </style>
 <body>
 
-<button onclick="prviZadatak()">Car station charging power</button>
-<button onclick="drugiZadatak()">House load</button>
-<button onclick="treciZadatak()">Start charging the car in the cheapest possible hour</button>
-<button onclick="cetvrtiZadatak()">Charge the car until 80%</button>
-<button onclick="dischargeRequest()">Discharge</button>
+<div class="wrapper">
 
-<div class="container">
-    <div class="inner-circle" id="innerCircle"></div>
+    <div class="button-group">
+        <button class="custom-button" onclick="prviZadatak()">Car station charging power</button>
+        <button class="custom-button" onclick="drugiZadatak()">House load</button>
+        <button class="custom-button" onclick="treciZadatak()">Start charging the car in the cheapest possible hour
+        </button>
+        <button class="custom-button" onclick="cetvrtiZadatak()">Charge the car until 80%</button>
+        <button class="custom-button" onclick="dischargeRequest()">Discharge</button>
+    </div>
 
-    <svg class="circle" width="300" height="300">
-        <circle class="circle-bg" cx="150" cy="150" r="140"/>
-        <circle class="circle-progress" cx="150" cy="150" r="140"/>
-    </svg>
+    <div class="container">
+        <div class="inner-circle" id="innerCircle"></div>
 
-    <div class="content">
-        <div class="time" id="clock">12:45</div>
-        <div class="percentage" id="percent">20%</div>
+        <svg class="circle" width="300" height="300">
+            <circle class="circle-bg" cx="150" cy="150" r="140"/>
+            <circle class="circle-progress" cx="150" cy="150" r="140"/>
+        </svg>
+
+        <div class="content">
+            <div class="time" id="clock">12:45</div>
+            <div class="percentage" id="percent">20%</div>
+        </div>
+    </div>
+
+    <div>
+        <pre id="response">Info messages appear here.</pre>
     </div>
 </div>
 
-<pre id="response"></pre>
 
 <script>
     let sim_time_hour;
@@ -172,59 +231,43 @@
     // LOGIC
     // ------------------------------------------------------------------------------------
     function fillCurrentValue() {
-        fetch("http://127.0.0.1:5000/info")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.json();
-            })
-            .then(data => {
-                sim_time_hour = data["sim_time_hour"];
-                sim_time_min = data["sim_time_min"];
-                fetch("http://127.0.0.1:5000/charge")
-                    .then(response => {
-                        if (!response.ok) {
-                            throw new Error("Network response was not ok " + response.statusText);
-                        }
-                        return response.json();
-                    })
-                    .then(data => {
-                        if (data >= 100.0) {
+        sendGetInfoRequest()
+            .then(infoData => {
+                if (!infoData) return;
+                sim_time_hour = infoData["sim_time_hour"];
+                sim_time_min = infoData["sim_time_min"];
+                getChargeLevelRequest()
+                    .then(chargeLevel => {
+                        if (!chargeLevel) return;
+                        if (chargeLevel >= 100.0) {
                             current_battery_value_percent = 100;
                         } else {
-                            current_battery_value_percent = Math.round(data);
+                            current_battery_value_percent = Math.round(chargeLevel);
                         }
                         updateProgress();
-
-                    })
-                    .catch(error => {
-                        document.getElementById("response").textContent = "Error: " + error;
                     });
-
-            })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
             });
     }
 
     fillCurrentValue();
     setInterval(fillCurrentValue, 1000);
 
-    function sendGetInfoRequest() {
-        fetch("http://127.0.0.1:5000/info")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.text();
-            })
-            .then(data => {
-                document.getElementById("response").textContent = data;
-            })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
-            });
+    async function sendGetInfoRequest() {
+        try {
+            const response = await fetch("http://127.0.0.1:5000/info");
+            return await response.json();
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function getChargeLevelRequest() {
+        try {
+            const response = await fetch("http://127.0.0.1:5000/charge");
+            return await response.json();
+        } catch (e) {
+            console.error(e);
+        }
     }
 
     function sendBaseloadRequest() {
@@ -256,19 +299,6 @@
             })
             .catch(error => {
                 document.getElementById("response").textContent = "Error: " + error;
-            });
-    }
-
-    async function chargeLevelRequest() {
-        fetch("http://127.0.0.1:5000/charge")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.text();
-            })
-            .then(data => {
-                return data;
             });
     }
 
@@ -311,20 +341,13 @@
 
 
     function prviZadatak() {
-        document.getElementById("response").textContent = "7.4";
-        // fetch("http://127.0.0.1:5000/info")
-        //     .then(response => {
-        //         if (!response.ok) {
-        //             throw new Error("Network response was not ok " + response.statusText);
-        //         }
-        //         return response.json();
-        //     })
-        //     .then(data => {
-        //         nominal_charging_power = data["power"];
-        //     })
-        //     .catch(error => {
-        //         document.getElementById("response").textContent = "Error: " + error;
-        //     });
+        sendGetInfoRequest()
+            .then(infoData => {
+                if (!infoData) return;
+                const power = infoData["Power"] ?? 7.4;
+
+                document.getElementById("response").textContent = power.toString() + " kW";
+            });
     }
 
     function drugiZadatak() {
