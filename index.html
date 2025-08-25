@@ -231,7 +231,7 @@
     // LOGIC
     // ------------------------------------------------------------------------------------
     function fillCurrentValue() {
-        sendGetInfoRequest()
+        getInfoRequest()
             .then(infoData => {
                 if (!infoData) return;
                 sim_time_hour = infoData["sim_time_hour"];
@@ -252,7 +252,7 @@
     fillCurrentValue();
     setInterval(fillCurrentValue, 1000);
 
-    async function sendGetInfoRequest() {
+    async function getInfoRequest() {
         try {
             const response = await fetch("http://127.0.0.1:5000/info");
             return await response.json();
@@ -270,36 +270,22 @@
         }
     }
 
-    function sendBaseloadRequest() {
-        fetch("http://127.0.0.1:5000/baseload")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.text();
-            })
-            .then(data => {
-                document.getElementById("response").textContent = data;
-            })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
-            });
+    async function getBaseLoadRequest() {
+        try {
+            const response = await fetch("http://127.0.0.1:5000/baseload");
+            return await response.json();
+        } catch (e) {
+            console.error(e);
+        }
     }
 
-    function sendPricePerHourRequest() {
-        fetch("http://127.0.0.1:5000/priceperhour")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.text();
-            })
-            .then(data => {
-                document.getElementById("response").textContent = data;
-            })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
-            });
+    async function getPricePerHourRequest() {
+        try {
+            const response = await fetch("http://127.0.0.1:5000/priceperhour");
+            return await response.json();
+        } catch (e) {
+            console.error(e);
+        }
     }
 
     function startOrStopChargingRequest(charging) {
@@ -341,7 +327,7 @@
 
 
     function prviZadatak() {
-        sendGetInfoRequest()
+        getInfoRequest()
             .then(infoData => {
                 if (!infoData) return;
                 const power = infoData["Power"] ?? 7.4;
@@ -351,34 +337,15 @@
     }
 
     function drugiZadatak() {
-        fetch("http://127.0.0.1:5000/baseload")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.json();
-            })
-            .then(data => {
-                const loads = data;
-                fetch("http://127.0.0.1:5000/info")
-                    .then(response => {
-                        if (!response.ok) {
-                            throw new Error("Network response was not ok " + response.statusText);
-                        }
-                        return response.json();
-                    })
-                    .then(data => {
-                        document.getElementById("response").textContent = loads[data["sim_time_hour"]]
-
-                    })
-                    .catch(error => {
-                        document.getElementById("response").textContent = "Error: " + error;
+        getBaseLoadRequest()
+            .then(baseLoadData => {
+                if (!baseLoadData) return;
+                getInfoRequest()
+                    .then(infoData => {
+                        if (!infoData) return;
+                        document.getElementById("response").textContent = baseLoadData[infoData["sim_time_hour"]].toString() + " kW";
                     });
-
             })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
-            });
     }
 
     function waitForHourAndTriggerCharging(hour) {
