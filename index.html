@@ -9,7 +9,7 @@
     body {
         margin: 0;
         height: 100vh;
-        background: linear-gradient(to bottom, #1e3c72, #2a5298);
+        background: linear-gradient(to bottom, #29313d, #424c5d);
         font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         display: flex;
         justify-content: center;
@@ -44,7 +44,7 @@
     }
 
     .circle-progress {
-        stroke: #00ff00;
+        stroke: #4cc502;
         stroke-dasharray: 880;
         stroke-dashoffset: 880;
         transition: stroke-dashoffset 0.5s ease;
@@ -56,13 +56,13 @@
         width: 100%;
         height: 100%;
         border-radius: 50%;
-        background-color: red; /* default */
+        background-color: rgba(150, 96, 96, 0.49); /* default */
         z-index: 1;
         transition: background-color 0.3s ease;
     }
 
     .inner-circle.active {
-        background-color: #00cc66;
+        background-color: #457ce1;
         animation: pulse 1.5s infinite;
     }
 
@@ -101,8 +101,8 @@
     .percentage {
         font-size: 4.5rem;
         font-weight: 700;
-        color: #00ffcc;
-        text-shadow: 0 0 15px rgba(0, 255, 204, 0.5);
+        color: #e1c75b;
+        text-shadow: 0 0 15px rgba(82, 76, 46, 0.5);
     }
 
     .button-group {
@@ -128,6 +128,15 @@
     .custom-button:hover {
         background-color: #3399ff;
         color: white;
+    }
+
+    .household_man_fuse_label {
+        padding: 10px 20px;
+        background-color: transparent;
+        color: #3399ff;
+        font-size: 1rem;
+        font-weight: 500;
+        transition: background-color 0.3s ease, color 0.3s ease;
     }
 
     .wrapper {
@@ -159,7 +168,7 @@
 
 <div class="wrapper">
     <div class="dropdown-wrapper">
-        <label for="household_main_fuse">Household main fuse:</label>
+        <label for="household_main_fuse" class="household_man_fuse_label">Household main fuse:</label>
         <select id="household_main_fuse" required>
             <option value="11" selected>11 kW (three-phase 16A)</option>
             <option value="3.6">3.6 kW (one-phase 16A)</option>
@@ -172,9 +181,14 @@
 
 
     <div class="button-group">
+        <button class="custom-button" onclick="startOrStopChargingRequest('on')">Start charging</button>
+        <button class="custom-button" onclick="startOrStopChargingRequest('off')">Stop charging</button>
         <button class="custom-button" onclick="chargingStationPower()">Car station charging power</button>
         <button class="custom-button" onclick="householdBaseLoad()">House load</button>
-        <button class="custom-button" onclick="optimalHourCharging()">Start charging the car in the cheapest possible hour
+    </div>
+    <div class="button-group">
+        <button class="custom-button" onclick="optimalHourCharging()">Start charging the car in the cheapest possible
+            hour
         </button>
         <button class="custom-button" onclick="chargeUntil80Percent()">Charge the car until 80%</button>
         <button class="custom-button" onclick="dischargeRequest()">Discharge</button>
@@ -310,6 +324,11 @@
     }
 
     function startOrStopChargingRequest(charging) {
+        if (current_battery_value_percent >= 100 && charging === "on") {
+            document.getElementById("response").textContent = "Car is already charged.";
+            return;
+        }
+
         fetch("http://127.0.0.1:5000/charge", {
             method: "POST",
             headers: {
@@ -395,6 +414,11 @@
     }
 
     function optimalHourCharging() {
+        if (current_battery_value_percent >= 100) {
+            document.getElementById("response").textContent = "Car is already charged.";
+            return;
+        }
+
         getPricePerHourRequest()
             .then(pricePerHourData => {
                 if (!pricePerHourData) return;
@@ -415,6 +439,11 @@
     }
 
     function chargeUntil80Percent() {
+        if (current_battery_value_percent > 80) {
+            document.getElementById("response").textContent = "Car is already charged to at least 80%.";
+            return;
+        }
+
         startOrStopChargingRequest("on");
 
         async function checkUntilValue(targetValue) {
