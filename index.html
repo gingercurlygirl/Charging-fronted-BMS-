@@ -158,6 +158,18 @@
 <body>
 
 <div class="wrapper">
+    <div class="dropdown-wrapper">
+        <label for="household_main_fuse">Household main fuse:</label>
+        <select id="household_main_fuse" required>
+            <option value="11" selected>11 kW (three-phase 16A)</option>
+            <option value="3.6">3.6 kW (one-phase 16A)</option>
+            <option value="7.3">7.3 kW (one-phase 32A)</option>
+            <option value="6.9">6.9 kW (three-phase 10A)</option>
+        </select>
+    </div>
+
+    <p id="result"></p>
+
 
     <div class="button-group">
         <button class="custom-button" onclick="prviZadatak()">Car station charging power</button>
@@ -193,6 +205,7 @@
     let sim_time_min;
     let current_battery_value_percent;
     let isCharging = "off";
+    let household_main_fuse = 11;
     // ------------------------------------------------------------------------------------
     // CSS
     // ------------------------------------------------------------------------------------
@@ -227,6 +240,13 @@
         }
     }
 
+    const dropdown_household_main_fuse = document.getElementById("household_main_fuse");
+    dropdown_household_main_fuse.addEventListener("change", () => {
+        if (`${dropdown_household_main_fuse.value}`.includes("11")) household_main_fuse = 11;
+        else if (`${dropdown_household_main_fuse.value}`.includes("3.6")) household_main_fuse = 3.6;
+        else if (`${dropdown_household_main_fuse.value}`.includes("7.3")) household_main_fuse = 7.3;
+        else if (`${dropdown_household_main_fuse.value}`.includes("6.9")) household_main_fuse = 6.9;
+    });
     // ------------------------------------------------------------------------------------
     // LOGIC
     // ------------------------------------------------------------------------------------
@@ -241,6 +261,7 @@
                         if (!chargeLevel) return;
                         if (chargeLevel >= 100.0) {
                             current_battery_value_percent = 100;
+                            isCharging = "off";
                         } else {
                             current_battery_value_percent = Math.round(chargeLevel);
                         }
@@ -317,6 +338,7 @@
         })
             .then(response => {
                 if (!response.ok) throw new Error("Network response was not ok");
+                isCharging = "off";
                 return response.json(); // or .text() depending on response type
             })
             .then(data => {
@@ -349,24 +371,16 @@
     }
 
     function waitForHourAndTriggerCharging(hour) {
-        fetch("http://127.0.0.1:5000/info")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.json();
-            })
-            .then(data => {
-                if (hour !== data["sim_time_hour"]) {
+        getInfoRequest()
+            .then(infoData => {
+                if (!infoData) return;
+                if (hour !== infoData["sim_time_hour"]) {
                     setTimeout(function () {
                         waitForHourAndTriggerCharging(hour);
                     }, 1000);
                 } else {
                     startOrStopChargingRequest("on");
                 }
-            })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
             });
     }
 
@@ -381,39 +395,23 @@
     }
 
     function treciZadatak() {
-        fetch("http://127.0.0.1:5000/priceperhour")
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error("Network response was not ok " + response.statusText);
-                }
-                return response.json();
-            })
-            .then(priceperhour => {
-                const hoursByPrice = priceperhour.map((_, index) => index);
-                hoursByPrice.sort((a, b) => priceperhour[a] - priceperhour[b]);
-                fetch("http://127.0.0.1:5000/baseload")
-                    .then(response => {
-                        if (!response.ok) {
-                            throw new Error("Network response was not ok " + response.statusText);
-                        }
-                        return response.json();
-                    })
-                    .then(baseloads => {
-                        const max_load = 1.6;
-                        const optimal_hour = findOptimalHour(baseloads, hoursByPrice, max_load);
+        getPricePerHourRequest()
+            .then(pricePerHourData => {
+                if (!pricePerHourData) return;
+                getBaseLoadRequest()
+                    .then(baseLoadData => {
+                        if (!baseLoadData) return;
+
+                        const hoursByPrice = pricePerHourData.map((_, index) => index);
+                        hoursByPrice.sort((a, b) => pricePerHourData[a] - pricePerHourData[b]);
+
+                        const optimal_hour = findOptimalHour(baseLoadData, hoursByPrice, household_main_fuse);
                         if (optimal_hour >= 0) {
                             document.getElementById("response").textContent = "Car will start charging in optimal hour: " + optimal_hour;
                             waitForHourAndTriggerCharging(optimal_hour);
                         }
-                    })
-                    .catch(error => {
-                        document.getElementById("response").textContent = "Error: " + error;
                     });
             })
-            .catch(error => {
-                document.getElementById("response").textContent = "Error: " + error;
-            });
-
     }
 
     function cetvrtiZadatak() {
