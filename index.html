@@ -20,9 +20,12 @@
         position: relative;
         width: 300px;
         height: 300px;
+        min-width: 300px;
+        min-height: 300px;
+        aspect-ratio: 1 / 1;
+        flex: 0 0 auto;
     }
 
-    /* SVG ring */
     .circle {
         position: absolute;
         top: 0;
@@ -37,6 +40,7 @@
         fill: none;
         stroke-width: 15;
         stroke-linecap: round;
+        vector-effect: non-scaling-stroke;
     }
 
     .circle-bg {
@@ -50,13 +54,12 @@
         transition: stroke-dashoffset 0.5s ease;
     }
 
-    /* Inner circle */
     .inner-circle {
         position: absolute;
         width: 100%;
         height: 100%;
         border-radius: 50%;
-        background-color: rgba(150, 96, 96, 0.49); /* default */
+        background-color: rgba(150, 96, 96, 0.49);
         z-index: 1;
         transition: background-color 0.3s ease;
     }
@@ -113,6 +116,11 @@
         justify-content: center;
     }
 
+    .button-group,
+    #response {
+        flex-shrink: 0;
+    }
+
     .custom-button {
         padding: 10px 20px;
         border: 2px solid #3399ff;
@@ -144,15 +152,16 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        height: 100vh; /* fill full height of screen */
-        gap: 20px; /* space between container and buttons */
+        min-height: 100vh;
+        height: auto;
+        overflow: auto;
     }
 
     #response {
-        background-color: #e6f4ff; /* light blue background */
-        color: #084298; /* dark blue text */
-        border: 1px solid #b6e0fe; /* soft border */
-        border-left: 5px solid #3399ff; /* colored side strip */
+        background-color: #e6f4ff;
+        color: #084298;
+        border: 1px solid #b6e0fe;
+        border-left: 5px solid #3399ff;
         padding: 15px 20px;
         border-radius: 8px;
         font-size: 1rem;
